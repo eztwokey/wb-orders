@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WB Orders</title>
+  <style>
+    :root {
+      color-scheme: light;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #f4f5f7;
+      color: #202124;
+    }
+
+    body {
+      margin: 0;
+    }
+
+    main {
+      width: min(960px, calc(100% - 32px));
+      margin: 32px auto;
+    }
+
+    h1 {
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      margin-top: 0;
+      color: #5f6368;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 20px;
+      align-items: start;
+    }
+
+    section {
+      padding: 20px;
+      border: 1px solid #d8dbe0;
+      border-radius: 10px;
+      background: #fff;
+    }
+
+    label {
+      display: grid;
+      gap: 6px;
+      margin-bottom: 14px;
+      font-weight: 600;
+    }
+
+    input,
+    button {
+      box-sizing: border-box;
+      width: 100%;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: 1px solid #b7bbc2;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    button {
+      border-color: #6f2cff;
+      background: #6f2cff;
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    button.secondary {
+      border-color: #777;
+      background: #fff;
+      color: #333;
+    }
+
+    button.danger {
+      width: auto;
+      min-height: 34px;
+      border-color: #b42318;
+      background: #fff;
+      color: #b42318;
+    }
+
+    .item {
+      display: grid;
+      grid-template-columns: 1fr 90px 140px auto;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 14px;
+    }
+
+    .response {
+      margin-top: 20px;
+    }
+
+    #response-meta {
+      min-height: 24px;
+      font-weight: 700;
+    }
+
+    pre {
+      min-height: 160px;
+      max-height: 460px;
+      overflow: auto;
+      padding: 16px;
+      border-radius: 8px;
+      background: #17191d;
+      color: #e8eaed;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+
+    @media (max-width: 640px) {
+      .item {
+        grid-template-columns: 1fr;
+      }
+
+      .actions {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <h1>WB Orders</h1>
+  <p class="subtitle">Локальная страница для проверки API без команд curl.</p>
+
+  <div class="grid">
+    <section>
+      <h2>Создать заказ</h2>
+      <form id="create-form">
+        <label>
+          Customer ID
+          <input id="customer-id" required value="3f2b598f-bcaf-41f0-a4f4-7e80dc93d49a">
+        </label>
+
+        <label>
+          Warehouse ID
+          <input id="warehouse-id" required value="1e734f9d-1855-4b60-a428-1645946878e1">
+        </label>
+
+        <div id="items"></div>
+
+        <div class="actions">
+          <button id="add-item" class="secondary" type="button">Добавить позицию</button>
+          <button type="submit">Создать заказ</button>
+        </div>
+      </form>
+    </section>
+
+    <section>
+      <h2>Получить заказ</h2>
+      <form id="get-form">
+        <label>
+          Order ID
+          <input id="order-id" required placeholder="UUID заказа">
+        </label>
+        <button type="submit">Проверить статус</button>
+      </form>
+    </section>
+  </div>
+
+  <section class="response">
+    <h2>Ответ сервера</h2>
+    <div id="response-meta">Запрос ещё не отправлялся</div>
+    <pre id="response-body">{}</pre>
+  </section>
+</main>
+
+<template id="item-template">
+  <div class="item">
+    <input class="sku" required placeholder="SKU">
+    <input class="quantity" required type="number" min="1" value="1" aria-label="Количество">
+    <input class="price" required type="number" min="1" value="10000" aria-label="Цена в копейках">
+    <button class="danger remove-item" type="button">Удалить</button>
+  </div>
+</template>
+
+<script>
+  const items = document.querySelector("#items");
+  const itemTemplate = document.querySelector("#item-template");
+  const responseMeta = document.querySelector("#response-meta");
+  const responseBody = document.querySelector("#response-body");
+  const orderIDInput = document.querySelector("#order-id");
+
+  function addItem(sku = "", quantity = 1, price = 10000) {
+    const row = itemTemplate.content.firstElementChild.cloneNode(true);
+    row.querySelector(".sku").value = sku;
+    row.querySelector(".quantity").value = quantity;
+    row.querySelector(".price").value = price;
+    row.querySelector(".remove-item").addEventListener("click", () => {
+      if (items.children.length > 1) {
+        row.remove();
+      }
+    });
+    items.append(row);
+  }
+
+  function requestID() {
+    const id = globalThis.crypto?.randomUUID?.() ?? Date.now().toString();
+    return `web-${id}`;
+  }
+
+  async function showResponse(response) {
+    const text = await response.text();
+    let body = text;
+    try {
+      body = JSON.stringify(JSON.parse(text), null, 2);
+    } catch {
+      // Non-JSON responses are displayed as received.
+    }
+    responseMeta.textContent = `HTTP ${response.status} ${response.statusText}`;
+    responseBody.textContent = body || "(пустой ответ)";
+
+    if (response.ok) {
+      try {
+        const parsed = JSON.parse(text);
+        if (parsed.id) {
+          orderIDInput.value = parsed.id;
+        }
+      } catch {
+        // The formatted response above is still useful.
+      }
+    }
+  }
+
+  async function send(url, options) {
+    responseMeta.textContent = "Выполняется запрос...";
+    responseBody.textContent = "";
+    try {
+      const response = await fetch(url, options);
+      await showResponse(response);
+    } catch (error) {
+      responseMeta.textContent = "Ошибка соединения";
+      responseBody.textContent = String(error);
+    }
+  }
+
+  document.querySelector("#add-item").addEventListener("click", () => addItem());
+
+  document.querySelector("#create-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const orderItems = [...items.querySelectorAll(".item")].map(row => ({
+      sku: row.querySelector(".sku").value.trim(),
+      quantity: Number(row.querySelector(".quantity").value),
+      unit_price_minor: Number(row.querySelector(".price").value)
+    }));
+
+    send("/api/v1/orders", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-Request-ID": requestID()
+      },
+      body: JSON.stringify({
+        customer_id: document.querySelector("#customer-id").value.trim(),
+        warehouse_id: document.querySelector("#warehouse-id").value.trim(),
+        items: orderItems
+      })
+    });
+  });
+
+  document.querySelector("#get-form").addEventListener("submit", event => {
+    event.preventDefault();
+    const id = orderIDInput.value.trim();
+    send(`/api/v1/orders/${encodeURIComponent(id)}`, {
+      headers: { "X-Request-ID": requestID() }
+    });
+  });
+
+  addItem("keyboard-01", 1, 129900);
+  addItem("mouse-01", 2, 49900);
+</script>
+</body>
+</html>
