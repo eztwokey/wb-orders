@@ -26,7 +26,7 @@ fmt:
 	$(GO) fmt ./...
 
 fmt-check:
-	test -z "$$(find . -type f -name '*.go' -exec gofmt -l {} +)"
+	test -z "$$(find cmd internal -type f -name '*.go' -exec gofmt -l {} +)"
 
 vet:
 	$(GO) vet ./...

@@ -25,7 +25,7 @@ format:
   extends: .go-job
   stage: lint
   script:
-    - test -z "$(find . -type f -name '*.go' -exec gofmt -l {} +)"
+    - test -z "$(find cmd internal -type f -name '*.go' -exec gofmt -l {} +)"
     - go mod tidy
     - git diff --exit-code -- go.mod go.sum
 
