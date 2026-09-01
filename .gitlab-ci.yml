@@ -142,7 +142,7 @@ docker-images:
 
 deploy-local-minikube:
   image:
-    name: bitnami/kubectl:1.35
+    name: alpine/k8s:1.35.1
     entrypoint: [""]
   stage: deploy
   needs: [docker-images]
