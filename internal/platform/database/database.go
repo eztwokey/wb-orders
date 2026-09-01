@@ -64,7 +64,7 @@ func waitForPing(
 		select {
 		case <-ctx.Done():
 			timer.Stop()
-			return fmt.Errorf("%w (last ping: %v)", ctx.Err(), err)
+			return fmt.Errorf("%w (last ping: %w)", ctx.Err(), err)
 		case <-timer.C:
 		}
 

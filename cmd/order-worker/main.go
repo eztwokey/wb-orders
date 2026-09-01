@@ -69,7 +69,7 @@ func run() error {
 	rebalanceTimeout := 5 * time.Minute
 	worstCaseBatch := time.Duration((batchSize+workers-1)/workers) * (maxBackoff + processingTimeout + 15*time.Second)
 	if worstCaseBatch >= rebalanceTimeout {
-		return fmt.Errorf("Kafka batch worst-case duration %s must be below rebalance timeout %s", worstCaseBatch, rebalanceTimeout)
+		return fmt.Errorf("kafka batch worst-case duration %s must be below rebalance timeout %s", worstCaseBatch, rebalanceTimeout)
 	}
 	consumerClient, err := platformkafka.NewConsumer(
 		cfg.KafkaBrokers,

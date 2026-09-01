@@ -42,7 +42,7 @@ type createRequest struct {
 }
 
 func (h *HTTPHandler) create(w http.ResponseWriter, r *http.Request) {
-	defer r.Body.Close()
+	defer func() { _ = r.Body.Close() }()
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
 	decoder.DisallowUnknownFields()
 	var request createRequest
