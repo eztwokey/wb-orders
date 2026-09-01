@@ -137,35 +137,48 @@ docker-images:
   rules:
     - if: "$CI_COMMIT_BRANCH"
 
-deploy-staging:
+deploy-local-minikube:
   image:
-    name: bitnami/kubectl:1.32
+    name: bitnami/kubectl:1.35
     entrypoint: [""]
   stage: deploy
   needs: [docker-images]
   environment:
-    name: staging
+    name: local-minikube
+  variables:
+    KUBE_CONTEXT: eztwokey-projects1/wb-orders:wb-orders-local
   before_script:
-    - test -n "$KUBE_CONFIG"
-    - mkdir -p "${CI_PROJECT_DIR}/.kube"
-    - echo "$KUBE_CONFIG" | base64 -d > "${CI_PROJECT_DIR}/.kube/config"
-    - export KUBECONFIG="${CI_PROJECT_DIR}/.kube/config"
+    - kubectl config use-context "$KUBE_CONTEXT"
+    - test -n "$K8S_POSTGRES_PASSWORD"
   script:
     - kubectl apply -f deploy/k8s/namespace.yaml
-    - kubectl apply -f deploy/k8s/configmap.yaml
-    - kubectl apply -f deploy/k8s/service.yaml
-    - kubectl -n wb-orders delete job wb-orders-migrate --ignore-not-found=true
-    - sed "s#registry.gitlab.com/your-gitlab-namespace/wb-orders/migrate:latest#$CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA#" deploy/k8s/migration-job.yaml | kubectl apply -f -
+    - kubectl apply -f deploy/k8s/local/configmap.yaml
+    - >-
+      kubectl create secret generic wb-orders-secret
+      --namespace wb-orders
+      --from-literal DATABASE_URL="postgres://wb_orders:${K8S_POSTGRES_PASSWORD}@postgres:5432/wb_orders?sslmode=disable"
+      --from-literal POSTGRES_DB=wb_orders
+      --from-literal POSTGRES_USER=wb_orders
+      --from-literal POSTGRES_PASSWORD="$K8S_POSTGRES_PASSWORD"
+      --dry-run=client
+      --output yaml | kubectl apply --filename -
+    - kubectl apply -f deploy/k8s/local/infrastructure.yaml
+    - kubectl -n wb-orders rollout status statefulset/postgres --timeout=300s
+    - kubectl -n wb-orders rollout status deployment/kafka --timeout=300s
+    - kubectl -n wb-orders delete job wb-orders-migrate wb-orders-kafka-init --ignore-not-found=true
+    - sed "s#wb-orders/migrate:local#$CI_REGISTRY_IMAGE/migrate:$CI_COMMIT_SHA#" deploy/k8s/local/jobs.yaml | kubectl apply -f -
     - kubectl -n wb-orders wait --for=condition=complete job/wb-orders-migrate --timeout=180s
+    - kubectl -n wb-orders wait --for=condition=complete job/wb-orders-kafka-init --timeout=180s
     - |
       sed \
-        -e "s#registry.gitlab.com/your-gitlab-namespace/wb-orders/order-service:latest#$CI_REGISTRY_IMAGE/order-service:$CI_COMMIT_SHA#" \
-        -e "s#registry.gitlab.com/your-gitlab-namespace/wb-orders/outbox-publisher:latest#$CI_REGISTRY_IMAGE/outbox-publisher:$CI_COMMIT_SHA#" \
-        -e "s#registry.gitlab.com/your-gitlab-namespace/wb-orders/order-worker:latest#$CI_REGISTRY_IMAGE/order-worker:$CI_COMMIT_SHA#" \
-        deploy/k8s/deployments.yaml | kubectl apply -f -
+        -e "s#wb-orders/order-service:local#$CI_REGISTRY_IMAGE/order-service:$CI_COMMIT_SHA#" \
+        -e "s#wb-orders/outbox-publisher:local#$CI_REGISTRY_IMAGE/outbox-publisher:$CI_COMMIT_SHA#" \
+        -e "s#wb-orders/order-worker:local#$CI_REGISTRY_IMAGE/order-worker:$CI_COMMIT_SHA#" \
+        deploy/k8s/local/applications.yaml | kubectl apply -f -
     - kubectl -n wb-orders rollout status deployment/order-service --timeout=180s
     - kubectl -n wb-orders rollout status deployment/outbox-publisher --timeout=180s
     - kubectl -n wb-orders rollout status deployment/order-worker --timeout=180s
+    - kubectl -n wb-orders get pods,services,jobs
   rules:
     - if: "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH"
       when: manual

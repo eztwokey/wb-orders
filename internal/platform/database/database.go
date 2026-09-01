@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	startupTimeout   = time.Minute
+	startupTimeout   = 5 * time.Minute
 	pingTimeout      = 5 * time.Second
 	initialRetryWait = time.Second
 	maxRetryWait     = 5 * time.Second

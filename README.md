@@ -43,7 +43,7 @@ flowchart TD
 
 Они нужны для демонстрации Fan-Out/Fan-In и отмены через `context.Context`, но не создают реальные внешние side effects. Перед подключением настоящих сервисов каждой операции понадобится собственный idempotency key или отдельная Outbox-граница.
 
-Kubernetes manifests в `deploy/k8s` являются шаблоном развёртывания. Для них нужны внешний PostgreSQL, Kafka, registry и Secret. Инструкция и ограничения находятся в `deploy/k8s/README.md`.
+Для демонстрации Kubernetes в `deploy/k8s/local` есть полностью локальный стенд на Minikube: PostgreSQL, Kafka, миграции и три приложения. Манифесты в корне `deploy/k8s` остаются production-style шаблоном для внешней инфраструктуры. Подробности находятся в `deploy/k8s/README.md`.
 
 ## Быстрый запуск
 
@@ -125,11 +125,36 @@ docker compose down
 
 Данные PostgreSQL сохраняются в Docker volume. Для полного удаления локальных данных используется `docker compose down -v`.
 
+## Локальный Kubernetes
+
+Требования: Docker, `kubectl` и Minikube. Перед запуском освободите порт 8080, если Docker Compose уже работает:
+
+```bash
+docker compose down
+make k8s-up
+make k8s-status
+```
+
+В отдельном терминале откройте доступ к API и встроенной веб-странице:
+
+```bash
+make k8s-forward
+```
+
+После этого интерфейс доступен по адресу <http://localhost:8080/>. Остановка окружения и полное удаление кластера:
+
+```bash
+make k8s-down
+make k8s-delete-cluster
+```
+
+Скрипт создаёт Secret с демонстрационными учётными данными непосредственно в локальном кластере. Пароль в Git не хранится; для удалённого или production-развёртывания нужны отдельные секреты.
+
 ## Дополнительные материалы
 
 - `api/openapi.yaml` — контракт HTTP API;
 - `docs/architecture.md` — транзакционные границы и обработка сбоев;
 - `docs/adr` — зафиксированные архитектурные решения;
-- `.gitlab-ci.yml` — pipeline для GitLab mirror: lint, tests, build, images и ручной deploy.
+- `.gitlab-ci.yml` — pipeline для GitLab mirror: форматирование, линтеры, тесты, сборка, публикация контейнеров и ручной deploy через GitLab Kubernetes Agent.
 
 Логи приложений имеют JSON-формат. Каждый процесс также предоставляет `/health`, `/ready` и `/metrics` и корректно завершает работу по `SIGTERM` или `SIGINT`.

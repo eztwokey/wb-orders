@@ -1,4 +1,4 @@
-.PHONY: up down logs integration-up migrate-up migrate-down fmt fmt-check vet test test-race test-integration lint build tidy clean
+.PHONY: up down logs integration-up migrate-up migrate-down fmt fmt-check vet test test-race test-integration lint build tidy clean k8s-up k8s-down k8s-status k8s-forward k8s-delete-cluster
 
 GO ?= go
 DATABASE_URL ?= postgres://wb_orders:wb_orders@localhost:5432/wb_orders?sslmode=disable
@@ -54,3 +54,18 @@ tidy:
 
 clean:
 	rm -rf bin coverage.out
+
+k8s-up:
+	./scripts/k8s-local-up.sh
+
+k8s-down:
+	kubectl delete namespace wb-orders --ignore-not-found=true
+
+k8s-status:
+	kubectl get pods,services,jobs -n wb-orders
+
+k8s-forward:
+	kubectl port-forward -n wb-orders service/order-service 8080:80
+
+k8s-delete-cluster:
+	minikube delete --profile wb-orders
